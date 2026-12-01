@@ -10,6 +10,19 @@ This repository grew out of a single-cell foundation-model research project.
 The portable package is now a small, reproducible software demonstration of
 its evaluation methods. Historical model rankings are **not** current claims.
 
+## Results: COVID-19 mortality, platelets vs monocytes
+
+**[Open the interactive results report](https://htmlpreview.github.io/?https://github.com/xqiu625/scfm-benchmark/blob/main/reports/COVID_Platelet_vs_Monocyte_scFM_Results.html)**
+([source HTML](reports/COVID_Platelet_vs_Monocyte_scFM_Results.html))
+
+Patient-level mortality prediction in 240 COVID-19 patients (platelets, 25 deaths)
+and 148 patients (monocytes), comparing five frozen scFMs with a PCA-200 baseline.
+
+- Platelets carry a mortality signal: AUC 0.66–0.79; best Geneformer 0.786, STATE 0.778.
+- Platelets beat monocytes for 5 of 6 methods (monocyte AUCs 0.65–0.70).
+- The best gain over PCA-200 (+0.064) is not significant after selection adjustment (P = 0.18).
+- Not ready for clinical decisions: all five scFMs had negative net benefit at a 20% risk threshold.
+
 ## Evaluation workflow
 
 ![Workflow: validate cell identities, split by dependency group, fit within training folds, and evaluate held-out donors](docs/assets/readme/workflow.svg)

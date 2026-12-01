@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>COVID-19 mortality: platelet vs monocyte single-cell foundation models</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f5f6f4;--surface:#ffffff;--line:#e3e5e1;--grid:#eceeea;
+  --text:#1b1d1c;--text2:#5c625f;--text3:#8a908c;
+  --plt:#257de0;--mono:#f47230;--base:#8f9692;--accent:#0f4a96;
+  --seq0:#eef4fc;--seq1:#cce3fd;--seq2:#84b9f3;--seq3:#338ced;--seq4:#1757ac;--seq5:#0e3d7e;
+  --callout:#eef4fc;
+}
+@media (prefers-color-scheme:dark){
+  :root:where(:not([data-theme="light"])){
+    color-scheme:dark;
+    --bg:#121313;--surface:#1b1c1c;--line:#2e302f;--grid:#262827;
+    --text:#ececea;--text2:#a3a8a5;--text3:#767b78;
+    --plt:#338ced;--mono:#e76624;--base:#7d837f;--accent:#84b9f3;
+    --seq0:#1f2a38;--seq1:#1b3352;--seq2:#1757ac;--seq3:#2370cd;--seq4:#519ced;--seq5:#9dc8f7;
+    --callout:#18222e;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+.wrap{max-width:1080px;margin:0 auto;padding:40px 28px 60px}
+header h1{font-size:clamp(26px,3.4vw,38px);line-height:1.2;margin:0 0 10px;letter-spacing:-.01em;text-wrap:balance}
+header p.lede{color:var(--text2);max-width:780px;margin:0 0 24px;font-size:16px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:28px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.tile .k{font-size:12px;color:var(--text2);text-transform:uppercase;letter-spacing:.06em}
+.tile .v{font-size:28px;font-weight:650;line-height:1.2;margin-top:4px}
+.tile .s{font-size:13px;color:var(--text2)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:baseline}
+section{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:26px 28px;margin:0 0 18px}
+h2{font-size:21px;line-height:1.35;margin:0 0 6px}
+h3{font-size:15px;margin:20px 0 4px}
+.sub{color:var(--text2);margin:0 0 14px}
+p{margin:8px 0}
+ul.find{padding-left:20px;margin:8px 0}
+ul.find li{margin:6px 0}
+.call{background:var(--callout);border-left:3px solid var(--plt);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+@media (max-width:820px){.grid2{grid-template-columns:1fr}section{padding:20px 16px}}
+figure{margin:12px 0 4px}
+figcaption{font-size:13px;color:var(--text2);margin-top:6px}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--text2);margin:4px 0 6px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+.sw.c{border-radius:50%}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{fill:var(--text2);font-size:12px}
+svg .lbl{fill:var(--text);font-size:12.5px}
+svg .val{fill:var(--text);font-size:11.5px}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--text2);font-size:12.5px;white-space:nowrap}
+td.n,th.n{text-align:right}
+.pos{color:var(--plt)}.neg{color:var(--mono)}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid var(--line);color:var(--text2);margin-left:6px;white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:12px}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card h4{margin:0 0 6px;font-size:14px}
+.card ul{margin:0;padding-left:18px;font-size:13.5px;color:var(--text2)}
+.card li{margin:3px 0}
+.card li b{color:var(--text);font-weight:600}
+#tip{position:fixed;pointer-events:none;background:var(--text);color:var(--surface);font-size:12.5px;line-height:1.45;padding:7px 10px;border-radius:6px;opacity:0;transition:opacity .08s;z-index:10;max-width:280px}
+[data-tip]{cursor:default}
+footer{color:var(--text3);font-size:12.5px;text-align:center;margin-top:20px}
+@media print{body{background:#fff}section{break-inside:avoid;border:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Can blood-cell transcriptomes predict who dies of COVID-19? Platelets vs monocytes</h1>
+  <p class="lede">Patient-level mortality prediction from single-cell RNA-seq, comparing five pretrained single-cell foundation models (scFMs) against a model trained from scratch, in platelets and in monocytes.</p>
+  <div class="tiles">
+    <div class="tile"><div class="k"><span class="dot" style="background:var(--plt)"></span>Platelet cohort</div><div class="v">240 patients</div><div class="s">25 deaths (10.4%), COVID-19</div></div>
+    <div class="tile"><div class="k"><span class="dot" style="background:var(--mono)"></span>Monocyte cohort</div><div class="v">148 patients</div><div class="s">19 deaths; 143 COVID-only (17 deaths) for paired tests</div></div>
+    <div class="tile"><div class="k">Best platelet AUC</div><div class="v">0.786</div><div class="s">Geneformer, mean of 10 repeats</div></div>
+    <div class="tile"><div class="k">Gain over PCA baseline</div><div class="v">+0.064</div><div class="s">Selection-adjusted P = 0.18, not significant</div></div>
+  </div>
+</header>
+
+<section>
+  <h2>Main findings</h2>
+  <ul class="find">
+    <li><b>Platelets carry a mortality signal.</b> All six methods ranked patients better than chance (AUC 0.66–0.79). Geneformer (0.786) and STATE (0.778) led.</li>
+    <li><b>Platelets beat monocytes for 5 of 6 methods.</b> Monocyte AUCs clustered at 0.65–0.70. The gap was largest for Geneformer (−0.11), and UCE was the only model that did about as well in monocytes.</li>
+    <li><b>Pretraining didn't clearly beat PCA.</b> PCA-200 with logistic regression reached 0.725. After correcting for picking the best of five models, the top model's advantage gave P = 0.18. In monocytes, every model-vs-PCA interval crossed zero.</li>
+    <li><b>The models differ from each other.</b> The spread among the five scFMs was larger than chance (P = 0.011), mostly because UCE trailed Geneformer and STATE.</li>
+    <li><b>The results rank patients but aren't ready for clinical decisions.</b> At a 20% risk threshold, all five models had negative net benefit.</li>
+  </ul>
+  <div class="call">The study had 25 deaths, which is only enough to detect AUC differences of about 0.10. Smaller gains from pretraining are still possible but were not shown.</div>
+</section>
+
+<section>
+  <h2>Platelet vs monocyte: patient-level AUC by method</h2>
+  <p class="sub">Mean AUC over 10 repeats of 5-fold cross-validation. Each dot is a method; the line between dots shows the platelet–monocyte gap.</p>
+  <div class="legend"><span><span class="sw c" style="background:var(--plt)"></span>Platelet (240 patients), bar = ±1 SD</span><span><span class="sw c" style="background:var(--mono)"></span>Monocyte (148 patients)</span></div>
+  <figure><div id="ch-dumbbell"></div>
+  <figcaption>The dashed line at 0.5 is random ranking. The two cell types come from different, partly overlapping patient sets, so this is not a fully paired comparison.</figcaption></figure>
+
+  <div class="tbl"><table>
+    <thead><tr><th>Method</th><th class="n">Platelet AUC ± SD</th><th class="n">Platelet ensemble AUC¹</th><th class="n">Platelet avg. precision</th><th class="n">Monocyte AUC</th><th class="n">Monocyte − platelet</th></tr></thead>
+    <tbody id="tb-main"></tbody>
+  </table></div>
+  <p style="font-size:12.5px;color:var(--text2)">¹ Each patient's 10 out-of-fold predictions are averaged before computing one AUC. Average precision (AP) is the area under the precision–recall curve; with 10.4% deaths, random ranking gives an AP of about 0.10.</p>
+
+  <h3>Matched patients (both cell types available)</h3>
+  <p>When the comparison is limited to patients who have both platelets and monocytes, the answer depends on the model. Monocytes were <span class="neg">0.067 lower</span> than platelets for Geneformer but <span class="pos">0.130 higher</span> for UCE. Which cell type works better is therefore partly a property of the model.</p>
+</section>
+
+<section>
+  <h2>Does pretraining beat simpler models?</h2>
+  <p class="sub">Platelet cohort, 240 patients. Ensemble out-of-fold AUC for every method tested, from simple baselines to foundation models.</p>
+  <div class="call"><b>Short answer: higher, but not significantly.</b> Three of the five foundation models scored above PCA-200: Geneformer by +0.064, STATE by +0.053 and scPRINT-2 by +0.014. scGPT and UCE scored below it. The best model was picked after seeing the results, so the test has to account for choosing the top one of five. With that correction, the +0.064 gain gave P = 0.18, which is too large to rule out chance with only 25 deaths.</div>
+  <div class="legend"><span><span class="sw c" style="background:var(--plt)"></span>Foundation model</span><span><span class="sw c" style="background:var(--accent)"></span>Average of the five foundation models</span><span><span class="sw c" style="background:var(--base)"></span>Trained from scratch / simple baseline</span></div>
+  <figure><div id="ch-ladder"></div>
+  <figcaption>The cell-count and cohort-only values are approximate. The pseudobulk elastic net (0.742) matched PCA's point estimate but did not pass a formal ±0.05 equivalence test.</figcaption></figure>
+
+  <div class="grid2" style="margin-top:10px">
+    <div>
+      <h3>Statistical tests (platelets)</h3>
+      <div class="tbl"><table><tbody>
+        <tr><td>Largest scFM gain over PCA</td><td class="n">+0.064</td></tr>
+        <tr><td>Max-statistic permutation test (10,000 label shuffles)</td><td class="n">P = 0.181</td></tr>
+        <tr><td>Recentered bootstrap</td><td class="n">P = 0.073</td></tr>
+        <tr><td>Leave-one-death-out (25 refits)</td><td class="n">All P &gt; 0.05</td></tr>
+        <tr><td>Spread among 5 scFMs (range 0.130)</td><td class="n">P = 0.011</td></tr>
+        <tr><td>Geneformer vs STATE</td><td class="n">Δ ≈ 0.012, CI crosses 0</td></tr>
+        <tr><td>Nested models (each scFM added to baseline)</td><td class="n">None significant after correction</td></tr>
+      </tbody></table></div>
+    </div>
+    <div>
+      <h3>Monocytes vs PCA (143 COVID-only patients)</h3>
+      <p>The best gain came from STATE: <b>+0.043</b> AUC (95% interval −0.026 to +0.120). All five models' intervals crossed zero.</p>
+      <h3>Calibration and clinical use</h3>
+      <p>On STATE platelet embeddings, the Brier score was 0.118 with logistic regression and 0.095 with a random forest (lower is better). At a 0.20 risk threshold, all five scFMs had <b>negative net benefit</b>. Ranking patients well and supporting decisions at a given threshold are separate questions.</p>
+      <h3>Platelet-to-T-cell ratio</h3>
+      <p>In 148 patients with this ratio available, the ratio alone reached 0.741 and PCA reached 0.774 (paired P = 0.68).</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Do platelet results hold across hospitals and cohorts?</h2>
+  <p class="sub">Leave-one-cohort-out: train on all other cohorts, predict the held-out one. Only the five cohorts that had both deaths and survivors are shown.</p>
+  <div class="grid2">
+    <figure style="margin:0"><div id="ch-loco"></div>
+      <figcaption>Cell colour = held-out AUC (stronger blue = higher). Cohorts with 1–4 deaths give unstable AUCs: one patient can move the value a lot.</figcaption></figure>
+    <div>
+      <h3>Pooled held-out AUC (206 patients, 25 deaths)</h3>
+      <div id="ch-locopool"></div>
+      <p style="margin-top:10px">The three leading models (STATE, scPRINT-2, Geneformer) were within 0.005 of each other. In every model, the largest cohort (E, 90 patients) was the hardest.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>What did the models pick up in platelets?</h2>
+  <p class="sub">In-silico gene masking: remove one gene from a cell's input, measure how the mortality score changes, then rank genes and run gene-set enrichment.</p>
+  <div class="grid2">
+    <div>
+      <div class="legend"><span><span class="sw" style="background:var(--seq2)"></span>Hallmark</span><span><span class="sw" style="background:var(--seq3)"></span>KEGG</span><span><span class="sw" style="background:var(--seq5)"></span>Reactome</span></div>
+      <div id="ch-gsea"></div>
+      <figcaption>Number of enriched pathways (FDR q &lt; 0.25) per model. Higher counts do not mean better prediction.</figcaption>
+    </div>
+    <div>
+      <ul class="find" style="margin-top:0">
+        <li><b>Low agreement between models.</b> Of 3,917 genes ranked by all five, 365 pushed the score up in every model and 166 pushed it down. Pairwise rank correlations ranged from −0.03 to 0.40.</li>
+        <li><b>Recurring themes.</b> Oxidative phosphorylation was enriched in Geneformer, scGPT and UCE. Interferon α/γ responses were positive in Geneformer and scGPT but negative in UCE.</li>
+        <li><b>Key genes by model.</b> Geneformer: RPLP2, RPL24, TIMP1. STATE: TIMP1, RSU1, TNFSF13B, PFN1. scGPT: ALDOA, G6PD, PKM, SHMT2. UCE: AXL, C1QA, complement and coagulation genes.</li>
+        <li><b>Caveat: contamination.</b> The myeloid marker FCER1G also correlated with outcome (ρ ≈ 0.20). Some of the signal may come from ambient RNA or from monocytes mixed into the platelet samples.</li>
+        <li><b>No pathway was significant in four or more models.</b> Interpretation stays model-specific.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Why did Geneformer and STATE lead?</h2>
+  <p class="sub">Both scored higher than PCA (0.807 and 0.795 vs 0.742) and clearly outperformed UCE, but the gain over PCA was not statistically significant (P = 0.18), and the two models were indistinguishable from each other (Δ ≈ 0.012). The points below are explanations consistent with the data. None has been tested directly.</p>
+  <ul class="find">
+    <li><b>Rank-based input may suit platelets.</b> Geneformer encodes genes by their expression rank within each cell, which removes differences in sequencing depth. Platelets carry very little RNA and are highly sensitive to depth and filtering. Geneformer also showed the largest drop in monocytes (0.786 → 0.674), so its advantage may be specific to platelets.</li>
+    <li><b>Less cohort-driven embeddings.</b> In the earlier embedding-quality analysis, Geneformer had the highest cohort invariance of the seven models (0.88) and UCE the lowest (0.53). This fits Geneformer's strong held-out-cohort AUC, but it doesn't explain STATE (0.62).</li>
+    <li><b>STATE captures disease state.</b> STATE's clusters agreed best with disease labels (NMI 0.146, highest of the seven). Its training objective includes consistency across cells. It also had the highest AP (0.424), so it ranked the highest-risk patients most accurately.</li>
+    <li><b>Platelet-intrinsic genes.</b> Both models highlighted TIMP1, an α-granule protein linked to COVID-19 severity. Geneformer also highlighted ribosomal genes, which may mark young, RNA-rich platelets, and STATE highlighted PFN1, a cytoskeletal gene.</li>
+    <li><b>Not architecture size.</b> Embedding width doesn't explain the ranking. scPRINT-2 (424 dimensions) performed well and UCE (1,280 dimensions) performed worst.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Summary of the ML and AI methods used</h2>
+  <p class="sub">Every modelling, evaluation and interpretation technique used in the full study. The main patient-level platelet and monocyte analysis above used the methods tagged <span class="tag">main</span>. The others come from earlier, cell-level experiments that pooled COVID-19 and sepsis.</p>
+
+  <h3>Analysis pipeline</h3>
+  <figure><div id="ch-pipe"></div></figure>
+
+  <div class="cards">
+    <div class="card"><h4>1 · Single-cell foundation models (7)</h4><ul>
+      <li><b>Geneformer</b><span class="tag">main</span> — BERT-style encoder over genes ranked by expression; masked-gene pretraining.</li>
+      <li><b>STATE</b><span class="tag">main</span> — bidirectional transformer; expression reconstruction plus cross-cell consistency.</li>
+      <li><b>scPRINT-2</b><span class="tag">main</span> — multitask transformer with protein-based gene tokens, denoising and ontology classification.</li>
+      <li><b>scGPT</b><span class="tag">main</span> — joint gene and value tokens with a generative attention mask.</li>
+      <li><b>UCE</b><span class="tag">main</span> — gene tokens from ESM2 protein language model embeddings; cross-species.</li>
+      <li><b>TranscriptFormer</b> — autoregressive model over gene identity and counts.</li>
+      <li><b>STACK</b> — alternates attention within and across cells, so it reads cells in the context of other cells.</li>
+      <li>All seven were used <b>frozen</b>, as feature extractors. The one exception was the LoRA fine-tuning experiment (card 6).</li>
+    </ul></div>
+    <div class="card"><h4>2 · Baselines and classifier heads</h4><ul>
+      <li><b>PCA-200 + logistic regression</b><span class="tag">main</span> — the from-scratch comparator, fitted inside each training fold.</li>
+      <li><b>Pseudobulk elastic net</b><span class="tag">main</span> — penalized regression on per-patient averaged expression.</li>
+      <li><b>Null baselines</b><span class="tag">main</span> — cell count, cohort identity, marker-gene score, mean of highly variable genes, platelet-to-T-cell ratio.</li>
+      <li><b>Logistic regression</b><span class="tag">main</span>, <b>random forest</b>, <b>deep MLP</b>, <b>residual MLP</b> heads on the embeddings.</li>
+      <li><b>Patient aggregation</b><span class="tag">main</span> — average the cell probabilities within each patient.</li>
+    </ul></div>
+    <div class="card"><h4>3 · Evaluation and statistics</h4><ul>
+      <li><b>Patient-grouped 5-fold cross-validation × 10 repeats</b><span class="tag">main</span>, with out-of-fold predictions and an ensemble across repeats.</li>
+      <li><b>Metrics</b><span class="tag">main</span> — ROC AUC, average precision, Brier score, decision-curve net benefit.</li>
+      <li><b>Max-statistic permutation test</b><span class="tag">main</span> (selection-adjusted), recentered bootstrap, DeLong test, range permutation test.</li>
+      <li><b>Robustness</b><span class="tag">main</span> — leave-one-death-out, leave-one-cohort-out, TOST equivalence test, nested model comparison with multiplicity correction.</li>
+      <li>Random-seed stability and the effect of including or excluding severe cases.</li>
+    </ul></div>
+    <div class="card"><h4>4 · Interpretability</h4><ul>
+      <li><b>In-silico gene masking (occlusion)</b><span class="tag">main</span>, single-gene and joint (top 10/30/128 genes vs matched random gene sets).</li>
+      <li><b>Preranked GSEA</b><span class="tag">main</span> on Hallmark, KEGG and Reactome.</li>
+      <li>Cross-model Spearman agreement and consensus gene ranking; contamination audit.</li>
+      <li>SHAP values; activation-module correlation with individual embedding dimensions.</li>
+    </ul></div>
+    <div class="card"><h4>5 · Representation analysis</h4><ul>
+      <li><b>UMAP</b> plus <b>Leiden clustering</b>; cluster agreement measured with ARI, NMI and silhouette (ASW) scores.</li>
+      <li><b>Harmony</b> batch integration; batch-mixing diagnostics.</li>
+      <li>Embedding ablation: PCA compression, removing top PCs, L2/z-score normalisation, random subsets of dimensions, random dimension dropout.</li>
+      <li>Subspace alignment between models (cosine similarity).</li>
+    </ul></div>
+    <div class="card"><h4>6 · Transfer, fusion and generation</h4><ul>
+      <li><b>Cross-disease transfer</b> (COVID-19 ↔ sepsis) and <b>adaptation curves</b> as target-disease cells are added.</li>
+      <li><b>LoRA fine-tuning</b> of Geneformer V1, compared with the frozen model and with training from scratch.</li>
+      <li><b>Multi-model fusion</b>: early concatenation + PCA, and late averaging, AUC-weighting, rank, max and stacking.</li>
+      <li><b>Conditional VAE</b> for generating embeddings shifted toward the "recovered" state.</li>
+      <li>5-class differential diagnosis; training-size subsampling.</li>
+      <li>QC models: doublet detection and DecontX ambient-RNA correction.</li>
+    </ul></div>
+  </div>
+
+  <h3 style="margin-top:26px">The seven foundation models at a glance</h3>
+  <div class="grid2">
+    <div>
+      <p class="sub" style="margin-bottom:4px">Embedding size (dimensions per cell)</p>
+      <div id="ch-dims"></div>
+    </div>
+    <div>
+      <p class="sub" style="margin-bottom:4px">Which classifier head worked best? Cell-level AUC from an earlier pooled experiment</p>
+      <div id="ch-heads"></div>
+      <figcaption>Earlier experiment: about 42k cells, pooled COVID-19 and sepsis, cell-weighted. Values are not comparable to the patient-level AUCs above. Stronger blue = higher AUC; the best head in each row is outlined.</figcaption>
+    </div>
+  </div>
+
+  <h3 style="margin-top:22px">Did combining models help?</h3>
+  <p class="sub" style="margin-bottom:4px">Cell-level AUC from the same earlier pooled experiment, comparing fusion strategies with single models</p>
+  <div class="legend"><span><span class="sw c" style="background:var(--plt)"></span>Single model</span><span><span class="sw c" style="background:var(--accent)"></span>Fusion of 7 models</span></div>
+  <div id="ch-fusion"></div>
+  <figcaption>No fusion strategy beat STATE alone. A separate nested fusion of five models gave 0.693, against 0.694 for STATE alone.</figcaption>
+</section>
+
+<footer>Patient-level results: 240 COVID-19 patients (platelets) and 148 patients (monocytes). All figures are generated from the archived result tables.</footer>
+</div>
+<div id="tip"></div>
+
+<script>
+const NS='http://www.w3.org/2000/svg';
+const css=v=>`var(--${v})`;
+function el(tag,attrs={},parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
+function txt(parent,x,y,s,attrs={}){const t=el('text',{x,y,...attrs},parent);t.textContent=s;return t}
+const tip=document.getElementById('tip');
+document.addEventListener('mousemove',e=>{const t=e.target.closest('[data-tip]');if(!t){tip.style.opacity=0;return}
+  tip.innerHTML=t.getAttribute('data-tip');tip.style.opacity=1;
+  const w=tip.offsetWidth,h=tip.offsetHeight;let x=e.clientX+14,y=e.clientY+14;
+  if(x+w>innerWidth-8)x=e.clientX-w-14;if(y+h>innerHeight-8)y=e.clientY-h-14;tip.style.left=x+'px';tip.style.top=y+'px'});
+const f3=v=>v.toFixed(3);
+
+/* ---------- data ---------- */
+const MAIN=[
+ {m:'Geneformer',p:.786,sd:.026,ens:.807,ap:.384,mo:.674},
+ {m:'STATE',p:.778,sd:.033,ens:.795,ap:.424,mo:.696},
+ {m:'scPRINT-2',p:.740,sd:.027,ens:.756,ap:.397,mo:.672},
+ {m:'PCA-200 (no pretraining)',p:.725,sd:.033,ens:.742,ap:.356,mo:.653,base:1},
+ {m:'scGPT',p:.720,sd:.047,ens:.739,ap:.322,mo:.676},
+ {m:'UCE',p:.661,sd:.046,ens:.676,ap:.238,mo:.647},
+];
+
+/* ---------- table ---------- */
+const tb=document.getElementById('tb-main');
+const maxAP=Math.max(...MAIN.map(r=>r.ap));
+MAIN.forEach(r=>{const d=r.mo-r.p;const tr=document.createElement('tr');
+ tr.innerHTML=`<td>${r.base?'<span style="color:var(--text2)">'+r.m+'</span>':'<b>'+r.m+'</b>'}</td><td class="n">${f3(r.p)} ± ${f3(r.sd)}</td><td class="n">${f3(r.ens)}</td><td class="n">${r.ap===maxAP?'<b>'+f3(r.ap)+'</b>':f3(r.ap)}</td><td class="n">${f3(r.mo)}</td><td class="n ${d<0?'neg':'pos'}">${d>0?'+':'−'}${f3(Math.abs(d))}</td>`;tb.appendChild(tr)});
+
+/* ---------- dot/axis helpers ---------- */
+function axisX(svg,x,x0,x1,y0,y1,ticks,fmt=f3){ticks.forEach(t=>{el('line',{x1:x(t),x2:x(t),y1:y0,y2:y1,stroke:css('grid')},svg);txt(svg,x(t),y1+16,fmt(t),{'text-anchor':'middle'})})}
+
+/* dumbbell */
+(function(){
+ const W=900,L=190,R=40,T=10,row=46,H=T+row*MAIN.length+42;
+ const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Platelet vs monocyte AUC by method'},document.getElementById('ch-dumbbell'));
+ const lo=.45,hi=.85,x=v=>L+(v-lo)/(hi-lo)*(W-L-R);
+ axisX(svg,x,lo,hi,T,T+row*MAIN.length,[.5,.6,.7,.8],v=>v.toFixed(1));
+ el('line',{x1:x(.5),x2:x(.5),y1:T,y2:T+row*MAIN.length,stroke:css('text3'),'stroke-dasharray':'4 4'},svg);
+ MAIN.forEach((r,i)=>{const cy=T+row*i+row/2;const g=el('g',{'data-tip':`<b>${r.m}</b><br>Platelet ${f3(r.p)} ± ${f3(r.sd)}<br>Monocyte ${f3(r.mo)}<br>Gap ${(r.mo-r.p>0?'+':'')}${f3(r.mo-r.p)}`},svg);
+  el('rect',{x:L-180,y:cy-row/2,width:W-L+180,height:row,fill:'transparent'},g);
+  txt(g,L-14,cy+4,r.m,{'text-anchor':'end',class:'lbl',...(r.base?{style:'fill:var(--text2)'}:{})});
+  el('line',{x1:x(r.mo),x2:x(r.p),y1:cy,y2:cy,stroke:css('line'),'stroke-width':4,'stroke-linecap':'round'},g);
+  el('line',{x1:x(r.p-r.sd),x2:x(r.p+r.sd),y1:cy,y2:cy,stroke:css('plt'),'stroke-width':2,opacity:.55},g);
+  [r.p-r.sd,r.p+r.sd].forEach(v=>el('line',{x1:x(v),x2:x(v),y1:cy-5,y2:cy+5,stroke:css('plt'),'stroke-width':2,opacity:.55},g));
+  el('circle',{cx:x(r.mo),cy,r:6.5,fill:css('mono'),stroke:css('surface'),'stroke-width':2},g);
+  el('circle',{cx:x(r.p),cy,r:6.5,fill:css('plt'),stroke:css('surface'),'stroke-width':2},g);
+  if(i===0){txt(g,x(r.p),cy-11,'Platelet',{'text-anchor':'middle',style:'font-size:11px'});txt(g,x(r.mo),cy-11,'Monocyte',{'text-anchor':'middle',style:'font-size:11px'})}
+ });
+ txt(svg,(L+W-R)/2,H-2,'Patient-level AUC (mean of 10 repeats)',{'text-anchor':'middle'});
+})();
+
+/* generic horizontal dot plot */
+function dotPlot(id,rows,{lo,hi,ticks,L=210,W=900,row=30,label='AUC',ref=null}){
+ const R=50,T=6,H=T+row*rows.length+42;
+ const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img'},document.getElementById(id));
+ const x=v=>L+(v-lo)/(hi-lo)*(W-L-R);
+ axisX(svg,x,lo,hi,T,T+row*rows.length,ticks,v=>v.toFixed(ticks[1]-ticks[0]<.1?2:1));
+ if(ref!=null)el('line',{x1:x(ref),x2:x(ref),y1:T,y2:T+row*rows.length,stroke:css('text3'),'stroke-dasharray':'4 4'},svg);
+ rows.forEach((r,i)=>{const cy=T+row*i+row/2;const g=el('g',{'data-tip':`<b>${r.n}</b><br>${label} ${r.approx?'≈ ':''}${f3(r.v)}${r.note?'<br>'+r.note:''}`},svg);
+  el('rect',{x:0,y:cy-row/2,width:W,height:row,fill:'transparent'},g);
+  txt(g,L-12,cy+4,r.n,{'text-anchor':'end',class:'lbl'});
+  el('line',{x1:x(lo),x2:x(r.v),y1:cy,y2:cy,stroke:css(r.c),'stroke-width':2,opacity:.35},g);
+  el('circle',{cx:x(r.v),cy,r:6,fill:css(r.c),stroke:css('surface'),'stroke-width':2},g);
+  txt(g,x(r.v)+11,cy+4,(r.approx?'≈':'')+f3(r.v),{class:'val'});
+ });
+ txt(svg,(L+W-R)/2,H-2,label,{'text-anchor':'middle'});
+}
+
+dotPlot('ch-ladder',[
+ {n:'Geneformer',v:.807,c:'plt'},{n:'STATE',v:.795,c:'plt'},
+ {n:'Average of 5 scFMs',v:.768,c:'accent',note:'Equal-weight average of model scores'},
+ {n:'scPRINT-2',v:.756,c:'plt'},
+ {n:'Pseudobulk elastic net',v:.742,c:'base'},{n:'PCA-200 + logistic reg.',v:.742,c:'base'},
+ {n:'scGPT',v:.739,c:'plt'},{n:'UCE',v:.676,c:'plt'},
+ {n:'Marker-gene score',v:.589,c:'base'},{n:'Cell count only',v:.554,c:'base',approx:1},
+ {n:'HVG mean expression',v:.490,c:'base'},{n:'Cohort identity only',v:.486,c:'base',approx:1},
+],{lo:.4,hi:.85,ticks:[.4,.5,.6,.7,.8],ref:.5,label:'Ensemble out-of-fold AUC'});
+
+/* LOCO heatmap */
+(function(){
+ const coh=[['A',18,3],['B',54,9],['C',31,4],['D',13,1],['E',90,8]];
+ const d={'STATE':[.8,.9086,.9259,1,.6616],'Geneformer':[.8667,.8914,.9537,1,.6341],'scPRINT-2':[.9111,.842,.963,1,.6585],'UCE':[.9333,.7704,.963,.8333,.5823],'scGPT':[.7333,.7704,.9444,.8333,.6128]};
+ const ms=Object.keys(d);const L=92,cw=78,ch=38,T=46,W=L+cw*5+4,H=T+ch*ms.length+6;
+ const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Held-out AUC by cohort'},document.getElementById('ch-loco'));
+ coh.forEach((c,j)=>{txt(svg,L+cw*j+cw/2,16,'Cohort '+c[0],{'text-anchor':'middle',class:'lbl'});txt(svg,L+cw*j+cw/2,32,`${c[1]} pts · ${c[2]} died`,{'text-anchor':'middle',style:'font-size:10.5px'})});
+ const step=v=>v<.65?['seq1','text']:v<.75?['seq2','text']:v<.85?['seq3','surface']:v<.95?['seq4','surface']:['seq5','surface'];
+ ms.forEach((m,i)=>{txt(svg,L-10,T+ch*i+ch/2+4,m,{'text-anchor':'end',class:'lbl'});
+  d[m].forEach((v,j)=>{const [f,tc]=step(v);const g=el('g',{'data-tip':`<b>${m}</b> · Cohort ${coh[j][0]}<br>Held-out AUC ${f3(v)}<br>${coh[j][1]} patients, ${coh[j][2]} deaths`},svg);
+   el('rect',{x:L+cw*j+1,y:T+ch*i+1,width:cw-2,height:ch-2,rx:4,fill:css(f)},g);
+   txt(g,L+cw*j+cw/2,T+ch*i+ch/2+4,v.toFixed(2),{'text-anchor':'middle',style:`fill:var(--${tc});font-size:12px`})})});
+})();
+dotPlot('ch-locopool',[
+ {n:'STATE',v:.752,c:'plt'},{n:'scPRINT-2',v:.751,c:'plt'},{n:'Geneformer',v:.748,c:'plt'},{n:'UCE',v:.681,c:'plt'},{n:'scGPT',v:.638,c:'plt'}
+],{lo:.5,hi:.8,ticks:[.5,.6,.7,.8],L:100,W:440,row:30,label:'Pooled held-out AUC'});
+
+/* GSEA grouped bars */
+(function(){
+ const rows=[['Geneformer',6,23,2],['STATE',5,7,2],['scPRINT-2',0,0,0],['scGPT',28,63,257],['UCE',23,70,82]];
+ const keys=[['Hallmark','seq2'],['KEGG','seq3'],['Reactome','seq5']];
+ const W=440,L=88,R=40,bh=9,gap=2,grp=bh*3+gap*2+16,T=4,H=T+grp*rows.length+40,max=260;
+ const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Enriched pathways per model'},document.getElementById('ch-gsea'));
+ const x=v=>L+v/max*(W-L-R);
+ [0,100,200].forEach(t=>{el('line',{x1:x(t),x2:x(t),y1:T,y2:T+grp*rows.length,stroke:css('grid')},svg);txt(svg,x(t),T+grp*rows.length+16,t,{'text-anchor':'middle'})});
+ rows.forEach((r,i)=>{const y0=T+grp*i+8;txt(svg,L-10,y0+bh*1.5+gap+4,r[0],{'text-anchor':'end',class:'lbl'});
+  keys.forEach((k,j)=>{const v=r[j+1],y=y0+j*(bh+gap);const g=el('g',{'data-tip':`<b>${r[0]}</b> · ${k[0]}<br>${v} enriched terms`},svg);
+   el('rect',{x:L,y,width:Math.max(x(v)-L,v?3:0),height:bh,rx:2,fill:css(k[1])},g);
+   el('rect',{x:L,y:y-1,width:W-L,height:bh+2,fill:'transparent'},g);
+   txt(g,x(v)+5,y+bh-1,v,{class:'val',style:'font-size:10.5px'})})});
+ txt(svg,(L+W-R)/2,H-2,'Enriched terms (q < 0.25)',{'text-anchor':'middle'});
+})();
+
+/* pipeline diagram */
+(function(){
+ const W=1000,H=200;const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Analysis pipeline'},document.getElementById('ch-pipe'));
+ const defs=el('defs',{},svg);const mk=el('marker',{id:'ar',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto'},defs);el('path',{d:'M0,0 L10,5 L0,10 z',fill:css('text3')},mk);
+ const steps=[
+  ['scRNA-seq','Platelets / monocytes','QC · doublets · DecontX'],
+  ['Cell embedding','5 frozen scFMs','or PCA-200 from scratch'],
+  ['Cell classifier','Logistic regression','(RF · MLP explored)'],
+  ['Patient score','Average cell','probabilities per patient'],
+  ['Evaluation','Grouped 5-fold CV × 10','AUC · AP · permutation'],
+  ['Interpretation','Gene masking','→ GSEA pathways'],
+ ];
+ const n=steps.length,bw=146,gp=(W-bw*n)/(n-1),y=40,bhh=110;
+ steps.forEach((s,i)=>{const x0=i*(bw+gp);
+  el('rect',{x:x0+1,y,width:bw-2,height:bhh,rx:10,fill:css('surface'),stroke:i===1?css('plt'):css('line'),'stroke-width':i===1?2:1.2},svg);
+  txt(svg,x0+bw/2,y-12,`${i+1}`,{'text-anchor':'middle',style:'font-size:11px;fill:var(--text3)'});
+  txt(svg,x0+bw/2,y+34,s[0],{'text-anchor':'middle',style:'font-size:14px;font-weight:600;fill:var(--text)'});
+  txt(svg,x0+bw/2,y+60,s[1],{'text-anchor':'middle',style:'font-size:11.5px'});
+  txt(svg,x0+bw/2,y+78,s[2],{'text-anchor':'middle',style:'font-size:11.5px'});
+  if(i<n-1)el('line',{x1:x0+bw+3,x2:x0+bw+gp-4,y1:y+bhh/2,y2:y+bhh/2,stroke:css('text3'),'stroke-width':1.5,'marker-end':'url(#ar)'},svg);
+ });
+ txt(svg,W/2,H-12,'All scaling, PCA and classifier fitting happen inside each training fold; every cell from a patient stays in the same fold.',{'text-anchor':'middle',style:'font-size:12px'});
+})();
+
+/* embedding dims */
+(function(){
+ const rows=[['STATE',2058],['TranscriptFormer',2048],['STACK',1600],['UCE',1280],['Geneformer',1152],['scGPT',512],['scPRINT-2',424]];
+ const W=440,L=118,R=46,row=28,T=4,H=T+row*rows.length+40,max=2200;
+ const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Embedding dimensions'},document.getElementById('ch-dims'));
+ const x=v=>L+v/max*(W-L-R);
+ [0,1000,2000].forEach(t=>{el('line',{x1:x(t),x2:x(t),y1:T,y2:T+row*rows.length,stroke:css('grid')},svg);txt(svg,x(t),T+row*rows.length+16,t.toLocaleString(),{'text-anchor':'middle'})});
+ const mainSet=new Set(['STATE','UCE','Geneformer','scGPT','scPRINT-2']);
+ rows.forEach((r,i)=>{const cy=T+row*i+row/2;const g=el('g',{'data-tip':`<b>${r[0]}</b><br>${r[1].toLocaleString()} dimensions${mainSet.has(r[0])?'':'<br>Earlier experiments only'}`},svg);
+  el('rect',{x:0,y:cy-row/2,width:W,height:row,fill:'transparent'},g);
+  txt(g,L-10,cy+4,r[0],{'text-anchor':'end',class:'lbl'});
+  el('rect',{x:L,y:cy-8,width:x(r[1])-L,height:16,rx:4,fill:mainSet.has(r[0])?css('plt'):css('base')},g);
+  txt(g,x(r[1])+6,cy+4,r[1].toLocaleString(),{class:'val'})});
+ txt(svg,(L+W-R)/2,H-2,'Blue = used in main analysis · gray = earlier experiments only',{'text-anchor':'middle',style:'font-size:11px'});
+})();
+
+/* classifier head heatmap */
+(function(){
+ const heads=['LR','RF','Deep MLP','Res. MLP'];
+ const d=[['scPRINT-2',.7566,.7218,.7034,.7520],['Geneformer',.7328,.6843,.7265,.6923],['TranscriptFormer',.7229,.6408,.7045,.7036],['STATE',.7160,.6648,.7126,.7021],['scGPT',.6630,.6343,.6601,.6203],['STACK',.5579,.6430,.6340,.5896],['UCE',.6043,.6020,.5982,.5817]];
+ const L=118,cw=78,ch=28,T=22,W=L+cw*4+4,H=T+ch*d.length+4;
+ const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Classifier head AUC heatmap'},document.getElementById('ch-heads'));
+ heads.forEach((h,j)=>txt(svg,L+cw*j+cw/2,14,h,{'text-anchor':'middle',class:'lbl'}));
+ const step=v=>v<.6?['seq0','text']:v<.65?['seq1','text']:v<.7?['seq2','text']:v<.73?['seq3','surface']:['seq4','surface'];
+ d.forEach((r,i)=>{txt(svg,L-10,T+ch*i+ch/2+4,r[0],{'text-anchor':'end',class:'lbl'});const best=Math.max(...r.slice(1));
+  r.slice(1).forEach((v,j)=>{const [f,tc]=step(v);const g=el('g',{'data-tip':`<b>${r[0]}</b> · ${heads[j]}<br>Cell-level AUC ${f3(v)}`},svg);
+   el('rect',{x:L+cw*j+1,y:T+ch*i+1,width:cw-2,height:ch-2,rx:4,fill:css(f),...(v===best?{stroke:css('text'),'stroke-width':1.5}:{})},g);
+   txt(g,L+cw*j+cw/2,T+ch*i+ch/2+4,v.toFixed(3),{'text-anchor':'middle',style:`fill:var(--${tc});font-size:11.5px`})})});
+})();
+
+/* fusion */
+dotPlot('ch-fusion',[
+ {n:'STATE alone',v:.7172,c:'plt'},{n:'Late · AUC-weighted',v:.7154,c:'accent'},{n:'Late · average',v:.7126,c:'accent'},
+ {n:'Late · stacking (LR)',v:.7074,c:'accent'},{n:'TranscriptFormer alone',v:.7042,c:'plt'},{n:'Late · rank average',v:.7030,c:'accent'},
+ {n:'Early · concat + PCA-256',v:.7017,c:'accent'},{n:'Late · max',v:.6963,c:'accent'},{n:'scPRINT-2 alone',v:.6946,c:'plt'},
+ {n:'Geneformer alone',v:.6843,c:'plt'},{n:'scGPT alone',v:.6755,c:'plt'},{n:'UCE alone',v:.6172,c:'plt'},{n:'STACK alone',v:.5810,c:'plt'},
+],{lo:.55,hi:.75,ticks:[.55,.6,.65,.7,.75],row:26,label:'Cell-level AUC'});
+</script>
+</body>
+</html>
