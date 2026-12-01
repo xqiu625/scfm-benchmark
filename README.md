@@ -170,8 +170,6 @@ historical record, not a source of validated current results or submission statu
 Development and research verification practices are documented in
 [DEVELOPMENT.md](DEVELOPMENT.md).
 
-Related research workflows are maintained in [302033_git](https://github.com/xqiu625/302033_git).
-
 ## License
 
 MIT; see [LICENSE](LICENSE).
